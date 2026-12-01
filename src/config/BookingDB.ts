@@ -3,17 +3,23 @@ import { pool } from "./db.ts";
 const bookingDB = async () => {
   try {
     await pool.query(`
-            CREATE TABLE IF NOT EXISTS bookings(
-            id SERIAL PRIMARY KEY,
-            event_id INT REFERENCES events (id),
-            attendee_id INT REFERENCES users (id),
-            tickets_booked INT NOT NULL,
-            total_price DECIMAL(10, 2) NOT NULL,
-            status BOOLEAN DEFAULT TRUE,
-            created_at TIMESTAMP DEFAULT NOW(),
-            updated_at TIMESTAMP DEFAULT NOW()
-            );
-            `);
+    CREATE TABLE IF NOT EXISTS bookings (
+      id SERIAL PRIMARY KEY,
+      event_id INTEGER NOT NULL
+        REFERENCES events(id)
+        ON DELETE CASCADE,
+      attendee_id INTEGER NOT NULL
+        REFERENCES users(id),
+      tickets_booked INTEGER NOT NULL
+        CHECK (tickets_booked > 0),
+      total_price NUMERIC(10, 2) NOT NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'confirmed'
+        CHECK (status IN ('confirmed', 'cancelled')),
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+    console.log("Booking DB is created");
   } catch (error) {
     console.log(error);
   }
