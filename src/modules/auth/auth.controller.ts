@@ -3,32 +3,26 @@ import { userAuthService } from "./auth.service.ts";
 
 const createUser = async (req: Request, res: Response) => {
   try {
-    // const { email, password } = req.body;
-
     const result = await userAuthService.createUserIntoDB(req.body);
-
-    delete result.rows[0].password;
 
     res.status(201).json({
       success: true,
       message: "User is created!",
-      data: result.rows[0],
+      data: result,
     });
   } catch (error: any) {
     res.status(400).json({
       success: false,
-      message: error?.message,
-      error: error,
+      message: error?.message || "Failed to create user",
     });
   }
 };
 
 const signInUser = async (req: Request, res: Response) => {
-  const result = await userAuthService.loginUserIntoDB(
-    req.body.email,
-    req.body.password,
-  );
   try {
+    const { email, password } = req.body ?? {};
+    const result = await userAuthService.loginUserIntoDB(email, password);
+
     res.status(200).json({
       success: true,
       message: "User logged in successfully!",
@@ -37,8 +31,7 @@ const signInUser = async (req: Request, res: Response) => {
   } catch (error: any) {
     res.status(401).json({
       success: false,
-      message: error?.message,
-      error: error,
+      message: error?.message || "Authentication failed",
     });
   }
 };

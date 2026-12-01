@@ -1,10 +1,14 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt, { type JwtPayload } from "jsonwebtoken";
+import config from "../config/env.ts";
 
-const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
+export const authMiddleware = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const authHeader = req.headers.authorization;
-    console.log("Auth Header : ", authHeader);
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       res.status(401).json({
@@ -16,7 +20,6 @@ const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
 
     const token = authHeader.split(" ")[1];
 
-    console.log("Token : ", token);
     if (!token) {
       res.status(401).json({
         success: false,
@@ -25,10 +28,9 @@ const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
       return;
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as JwtPayload;
+    const decoded = jwt.verify(token, config.jwt_secret) as JwtPayload;
 
-    console.log("Request user: ", req.user);
-    req.user = { id: decoded.id };
+    req.user = decoded;
     next();
   } catch (error) {
     res.status(401).json({
@@ -37,3 +39,5 @@ const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
     });
   }
 };
+
+export default authMiddleware;

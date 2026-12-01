@@ -4,6 +4,7 @@ import express, {
   type Request,
   type Response,
 } from "express";
+import globalErrorHandler from "./config/GlobalErrorHandler.ts";
 import { authRouter } from "./modules/auth/auth.route.ts";
 import { eventRouter } from "./modules/event/event.route.ts";
 dotenv.config();
@@ -23,5 +24,7 @@ app.get("/", (req: Request, res: Response) => {
 
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/events", eventRouter);
+
+app.use(globalErrorHandler);
 
 export default app;
