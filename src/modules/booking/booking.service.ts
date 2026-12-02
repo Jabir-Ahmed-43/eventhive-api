@@ -1,7 +1,54 @@
-const createBookingIntoDB = (payload :any) =>{
-    const {} = payload;
-}
+
+import { pool } from "../../config/db.ts";
+
+const bookEventIntoDB = async (
+  attendeeId: number,
+  eventId: number,
+  ticketsBooked: number
+) => {
+  const eventResult = await pool.query(
+    `SELECT * FROM events WHERE id = $1`,
+    [eventId]
+  );
+  if (eventResult.rows.length === 0) {
+    throw { statusCode: 404, message: "Event not found" };
+  }
+  const event = eventResult.rows[0];
+  if (Number(event.organizer_id) === attendeeId) {
+    throw {
+      statusCode: 403,
+      message: "You cannot book your own event"
+    };
+  }
+  if (new Date(event.date) <= new Date()) {
+    throw {
+      statusCode: 400,
+      message: "Event has already passed"
+    };
+  }
+  if (Number(event.available_seats) < ticketsBooked) {
+    throw {
+      statusCode: 400,
+      message: "Insufficient seats available"
+    };
+  }
+  const totalPrice = Number(event.price) * ticketsBooked;
+  await pool.query(
+    `UPDATE events
+     SET available_seats = available_seats - $1
+     WHERE id = $2`,
+    [ticketsBooked, eventId]
+  );
+  const result = await pool.query(
+    `INSERT INTO bookings
+    (event_id, attendee_id, tickets_booked, total_price, status)
+    VALUES ($1, $2, $3, $4, 'confirmed')
+    RETURNING *`,
+    [eventId, attendeeId, ticketsBooked, totalPrice]
+  );
+  return result.rows[0];
+};
 
 export const bookingService = {
-    createBookingIntoDB
-}
+  bookEventIntoDB
+};

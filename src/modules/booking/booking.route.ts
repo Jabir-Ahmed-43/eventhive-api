@@ -1,8 +1,9 @@
 import { Router } from "express";
-import { userAuthController } from "./auth.controller.ts";
+import authMiddleware from "../../middleware/auth.middleware.ts";
+import { bookingController } from "./booking.controller.ts";
 
 const router = Router();
 
-router.post("/signup", userAuthController.createUser);
+router.post("/", authMiddleware, bookingController.bookEvent);
 
-export const authRouter = router;
+export const bookingRoutes = router;
