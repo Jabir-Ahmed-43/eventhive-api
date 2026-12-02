@@ -1,36 +1,82 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { eventService } from "./event.service.ts";
-const createEvent = async (req: Request, res: Response) => {
-  const organizer_id = req.user!.id;
-  console.log("Organizer id ", organizer_id);
 
-  if (!organizer_id) {
-    return res.status(401).json({
-      success: false,
-      message: "Authentication required",
-    });
-  }
-  const result = await eventService.createEventIntoDB({
-    ...req.body,
-    organizer_id,
-  });
-  console.log(result);
+const createEvent = async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const organizer_id = req.user?.id;
+
+    if (!organizer_id) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required",
+      });
+    }
+
+    const { title, description, category, date, location, total_seats, price } =
+      req.body ?? {};
+
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      typeof description !== "string" ||
+      !description.trim() ||
+      typeof category !== "string" ||
+      !category.trim() ||
+      typeof date !== "string" ||
+      Number.isNaN(Date.parse(date)) ||
+      typeof location !== "string" ||
+      !location.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Validation Error",
+      });
+    }
+
+    if (
+      typeof total_seats !== "number" ||
+      !Number.isInteger(total_seats) ||
+      total_seats <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Total seats must be a positive integer",
+      });
+    }
+
+    if (typeof price !== "number" || !Number.isFinite(price) || price < 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Price must be a non-negative number",
+      });
+    }
+
+    const result = await eventService.createEventIntoDB({
+      title: title.trim(),
+      description: description.trim(),
+      category: category.trim(),
+      date: date.trim(),
+      location: location.trim(),
+      total_seats,
+      price,
+      organizer_id,
+    });
+
     res.status(201).json({
       success: true,
       message: "Event created successfully",
       data: result,
     });
   } catch (error: any) {
-    res.status(500).json({
-      success: false,
-      message: error?.message,
-      error: error,
-    });
+    next(error);
   }
 };
 
-const getAllEvents = async (req: Request, res: Response) => {
+const getAllEvents = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
     const search =
       typeof req.query.search === "string"
@@ -45,18 +91,20 @@ const getAllEvents = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error: any) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    next(error);
   }
 };
 
-const getSingleEvent = async (req: Request, res: Response) => {
+const getSingleEvent = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
   try {
-    const id = Number(req.params.id);
+    const rawId = String(req.params.id ?? "");
+    const id = Number(rawId);
 
-    if (!Number.isInteger(id) || id <= 0) {
+    if (!/^\d+$/.test(rawId) || !Number.isInteger(id) || id <= 0) {
       return res.status(400).json({
         success: false,
         message: "Invalid event ID",
@@ -78,18 +126,16 @@ const getSingleEvent = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error: any) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    next(error);
   }
 };
 
-const updateEvent = async (req: Request, res: Response) => {
+const updateEvent = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const eventId = Number(req.params.id);
+    const rawId = String(req.params.id ?? "");
+    const eventId = Number(rawId);
     const organizerId = req.user?.id;
-    if (!Number.isInteger(eventId) || eventId <= 0) {
+    if (!/^\d+$/.test(rawId) || !Number.isInteger(eventId) || eventId <= 0) {
       return res.status(400).json({
         success: false,
         message: "Invalid event ID",
@@ -132,8 +178,34 @@ const updateEvent = async (req: Request, res: Response) => {
       });
     }
     if (
+      (body.title !== undefined &&
+        (typeof body.title !== "string" || !body.title.trim())) ||
+      (body.description !== undefined &&
+        (typeof body.description !== "string" || !body.description.trim())) ||
+      (body.category !== undefined &&
+        (typeof body.category !== "string" || !body.category.trim())) ||
+      (body.location !== undefined &&
+        (typeof body.location !== "string" || !body.location.trim()))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Text fields must be non-empty strings",
+      });
+    }
+    if (
+      body.date !== undefined &&
+      (typeof body.date !== "string" || Number.isNaN(Date.parse(body.date)))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Date must be a valid date",
+      });
+    }
+    if (
       body.total_seats !== undefined &&
-      (!Number.isInteger(body.total_seats) || body.total_seats <= 0)
+      (typeof body.total_seats !== "number" ||
+        !Number.isInteger(body.total_seats) ||
+        body.total_seats <= 0)
     ) {
       return res.status(400).json({
         success: false,
@@ -142,7 +214,9 @@ const updateEvent = async (req: Request, res: Response) => {
     }
     if (
       body.price !== undefined &&
-      (!Number.isFinite(body.price) || body.price < 0)
+      (typeof body.price !== "number" ||
+        !Number.isFinite(body.price) ||
+        body.price < 0)
     ) {
       return res.status(400).json({
         success: false,
@@ -160,18 +234,16 @@ const updateEvent = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error: any) {
-    return res.status(error.statusCode || 500).json({
-      success: false,
-      message: error.message,
-    });
+    next(error);
   }
 };
 
-const deleteEvent = async (req: Request, res: Response) => {
+const deleteEvent = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const eventId = Number(req.params.id);
+    const rawId = String(req.params.id ?? "");
+    const eventId = Number(rawId);
     const organizerId = req.user?.id;
-    if (!Number.isInteger(eventId) || eventId <= 0) {
+    if (!/^\d+$/.test(rawId) || !Number.isInteger(eventId) || eventId <= 0) {
       return res.status(400).json({
         success: false,
         message: "Invalid event ID",
@@ -190,10 +262,7 @@ const deleteEvent = async (req: Request, res: Response) => {
       data: null,
     });
   } catch (error: any) {
-    return res.status(error.statusCode || 500).json({
-      success: false,
-      message: error.message,
-    });
+    next(error);
   }
 };
 

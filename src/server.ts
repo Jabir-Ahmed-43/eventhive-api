@@ -4,10 +4,10 @@ import { initDB } from "./config/db.ts";
 import config from "./config/env.ts";
 import eventDB from "./config/EventDB.ts";
 
-export const main = () => {
-  initDB();
-  eventDB();
-  bookingDB();
+export const main = async () => {
+  await initDB();
+  await eventDB();
+  await bookingDB();
   app.listen(config.port, () => {
     console.log(`The Express server is running on the port ${config.port}`);
   });

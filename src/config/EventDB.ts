@@ -17,8 +17,8 @@ const eventDB = async () => {
         CHECK (price >= 0),
       organizer_id INTEGER NOT NULL
         REFERENCES users(id),
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
       CHECK (
         available_seats >= 0
         AND available_seats <= total_seats
@@ -26,8 +26,6 @@ const eventDB = async () => {
     );
         `);
     console.log("Event DB is created");
-    //     total_seats INT NOT NULL,
-    // available_seats INT NOT NULL,
   } catch (error) {
     console.log(error);
   }

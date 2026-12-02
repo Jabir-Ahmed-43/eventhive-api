@@ -1,24 +1,21 @@
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { userAuthService } from "./auth.service.ts";
 
-const createUser = async (req: Request, res: Response) => {
+const createUser = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const result = await userAuthService.createUserIntoDB(req.body);
 
     res.status(201).json({
       success: true,
-      message: "User is created!",
+      message: "User registered successfully",
       data: result,
     });
   } catch (error: any) {
-    res.status(error.statusCode || 500).json({
-      success: false,
-      message: error?.message || "Failed to create user",
-    });
+    next(error);
   }
 };
 
-const signInUser = async (req: Request, res: Response) => {
+const signInUser = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { email, password } = req.body ?? {};
     const result = await userAuthService.loginUserIntoDB(email, password);
@@ -29,10 +26,7 @@ const signInUser = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error: any) {
-    res.status(401).json({
-      success: false,
-      message: error?.message || "Authentication failed",
-    });
+    next(error);
   }
 };
 

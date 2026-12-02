@@ -2,85 +2,93 @@ import bcrypt from "bcryptjs";
 import jwt, { type SignOptions } from "jsonwebtoken";
 import { pool } from "../../config/db.ts";
 import config from "../../config/env.ts";
+import { AppError } from "../../utils/AppError.ts";
 
 const createUserIntoDB = async (payload: any) => {
   const { name, email, password, role } = payload ?? {};
 
-  if (!name || !email || !password) {
-    throw { statusCode: 400, message: "validation failure" };
+  if (
+    typeof name !== "string" ||
+    !name.trim() ||
+    typeof email !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+    typeof password !== "string" ||
+    !password.trim()
+  ) {
+    throw new AppError(400, "Validation Error");
+  }
+
+  if (role !== undefined && role !== "attendee" && role !== "organizer") {
+    throw new AppError(400, "Role must be attendee or organizer");
   }
 
   const existingUser = await pool.query(
-    "SELECT id FROM users WHERE email = $1",
-    [email],
+    "SELECT id FROM users WHERE LOWER(email) = LOWER($1)",
+    [email.trim()],
   );
 
   if (existingUser.rows.length > 0) {
-    throw { statusCode: 409, message: "Email already registered" };
+    throw new AppError(409, "Email already registered");
   }
-  const hashPassword = await bcrypt.hash(password, 12);
+  const hashPassword = await bcrypt.hash(password, 10);
 
   const users = await pool.query(
     `
       INSERT INTO users (name, email, password, role) VALUES
       ($1, $2, $3, COALESCE($4, 'attendee'))
-      RETURNING id, name, email, is_active, role, created_at, updated_at
+      RETURNING id, name, email, role, created_at, updated_at
       `,
-    [name, email, hashPassword, role],
+    [name.trim(), email.trim(), hashPassword, role],
   );
 
   return users.rows[0];
 };
 
 const loginUserIntoDB = async (email: string, password: string) => {
-  if (!email || !password) {
-    throw { statusCode: 400, message: "validation failure" };
+  if (
+    typeof email !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+    typeof password !== "string" ||
+    !password
+  ) {
+    throw new AppError(400, "Validation Error");
   }
 
   const result = await pool.query(
     `
-  SELECT * FROM users WHERE email=$1
+  SELECT id, name, email, password, role FROM users WHERE LOWER(email) = LOWER($1)
   `,
-    [email],
+    [email.trim()],
   );
 
   if (result.rows.length === 0) {
-    throw { statusCode: 401, message: "invalid email or password" };
+    throw new AppError(401, "Invalid email or password");
   }
 
   const user = result.rows[0];
 
-  if (!user.is_active) {
-    throw { statusCode: 401, message: "Account is blocked" };
-  }
-
   const validPassword = await bcrypt.compare(password, user.password);
 
   if (!validPassword) {
-    throw { statusCode: 401, message: "invalid email or password" };
+    throw new AppError(401, "Invalid email or password");
   }
 
-  if (!config.jwt_secret || !config.jwt_refresh_secret) {
-    throw { statusCode: 401, message: "JWT secrets are not configured" };
+  if (!config.jwt_secret) {
+    throw new AppError(500, "Internal Server Error");
   }
+
   const jwtPayload = {
     id: user.id,
-    name: user.name,
-    email: user.email,
     role: user.role,
   };
 
-  const accessToken = jwt.sign(jwtPayload, config.jwt_secret, {
-    expiresIn: "1h",
-  });
-
-  const refreshToken = jwt.sign(jwtPayload, config.jwt_refresh_secret, {
+  const token = jwt.sign(jwtPayload, config.jwt_secret, {
     expiresIn: config.jwt_expires_in,
   } as SignOptions);
 
   const { password: _password, ...safeUser } = user;
 
-  return { accessToken, refreshToken, user: safeUser };
+  return { token, user: safeUser };
 };
 
 export const userAuthService = {

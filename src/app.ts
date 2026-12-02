@@ -4,7 +4,7 @@ import express, {
   type Request,
   type Response,
 } from "express";
-import globalErrorHandler from "./config/GlobalErrorHandler.ts";
+import errorMiddleware from "./middleware/error.middleware.ts";
 import { authRouter } from "./modules/auth/auth.route.ts";
 import { bookingRoutes } from "./modules/booking/booking.route.ts";
 import { eventRouter } from "./modules/event/event.route.ts";
@@ -27,6 +27,13 @@ app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/events", eventRouter);
 app.use("/api/v1/bookings", bookingRoutes);
 
-app.use(globalErrorHandler);
+app.use((req: Request, res: Response) => {
+  res.status(404).json({
+    success: false,
+    message: "Route not found",
+  });
+});
+
+app.use(errorMiddleware);
 
 export default app;

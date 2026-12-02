@@ -15,9 +15,9 @@ export const authMiddleware = (
         message: "Authentication token is required",
       });
     }
-    let token = authHeader;
-    if (authHeader.startsWith("Bearer ")) {
-      token = authHeader.slice(7).trim();
+    let token = authHeader.trim();
+    if (token.startsWith("Bearer ")) {
+      token = token.slice(7).trim();
     }
 
     if (!token) {
@@ -32,7 +32,7 @@ export const authMiddleware = (
     if (!secret) {
       return res.status(500).json({
         success: false,
-        message: "JWT secret is not configured",
+        message: "Internal Server Error",
       });
     }
     const decoded = jwt.verify(token, secret);

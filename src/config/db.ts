@@ -10,13 +10,13 @@ export const initDB = async () => {
     await pool.query(`
             CREATE TABLE IF NOT EXISTS users(
             id SERIAL PRIMARY KEY,
-            name VARCHAR(255),
+            name VARCHAR(255) NOT NULL,
             email VARCHAR(255) UNIQUE NOT NULL,
             password VARCHAR(255) NOT NULL,
-            is_Active BOOLEAN DEFAULT true,
-            role VARCHAR(255) DEFAULT 'attendee',
-            created_at TIMESTAMP DEFAULT NOW(),
-            updated_at TIMESTAMP DEFAULT NOW()
+            role VARCHAR(20) NOT NULL DEFAULT 'attendee'
+              CHECK (role IN ('attendee', 'organizer')),
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
             );
             `);
     console.log("User DB connected!");

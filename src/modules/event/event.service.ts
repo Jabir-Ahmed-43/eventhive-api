@@ -1,4 +1,5 @@
 import { pool } from "../../config/db.ts";
+import { AppError } from "../../utils/AppError.ts";
 import type { EventData } from "../../utils/UpdateEventData.ts";
 
 const createEventIntoDB = async (payload: EventData) => {
@@ -15,7 +16,7 @@ const createEventIntoDB = async (payload: EventData) => {
 
   const result = await pool.query(
     `
-    INSERT INTO events (title,description, category, date, location, total_seats, available_seats, price, organizer_id)
+    INSERT INTO events (title, description, category, date, location, total_seats, available_seats, price, organizer_id)
     VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8)
     RETURNING *
   `,
@@ -81,14 +82,11 @@ const updateEventIntoDB = async (
       [eventId],
     );
     if (eventResult.rows.length === 0) {
-      throw { statusCode: 404, message: "Event not found" };
+      throw new AppError(404, "Event not found");
     }
     const event = eventResult.rows[0];
     if (Number(event.organizer_id) !== organizerId) {
-      throw {
-        statusCode: 403,
-        message: "You are not authorized to update this event",
-      };
+      throw new AppError(403, "You are not authorized to update this event");
     }
     let availableSeats = Number(event.available_seats);
     if (data.total_seats !== undefined) {
@@ -101,10 +99,10 @@ const updateEventIntoDB = async (
       const sold = Number(soldResult.rows[0].sold);
 
       if (data.total_seats < sold) {
-        throw {
-          statusCode: 400,
-          message: `Already ${sold} tickets have been sold`,
-        };
+        throw new AppError(
+          400,
+          "Total seats cannot be lower than tickets already sold",
+        );
       }
       availableSeats = data.total_seats - sold;
     }
@@ -147,33 +145,49 @@ const updateEventIntoDB = async (
     client.release();
   }
 };
+
 const deleteEventFromDB = async (eventId: number, organizerId: number) => {
-  const event = await pool.query(`SELECT * FROM events WHERE id = $1`, [
-    eventId,
-  ]);
+  const client = await pool.connect();
 
-  if (event.rows.length === 0) {
-    throw new Error("Event not found");
-  }
+  try {
+    await client.query("BEGIN");
+    const event = await client.query(
+      `SELECT * FROM events WHERE id = $1 FOR UPDATE`,
+      [eventId],
+    );
 
-  if (event.rows[0].organizer_id !== organizerId) {
-    throw new Error("You are not authorized to delete this event");
+    if (event.rows.length === 0) {
+      throw new AppError(404, "Event not found");
+    }
+
+    if (Number(event.rows[0].organizer_id) !== organizerId) {
+      throw new AppError(403, "You are not authorized to delete this event");
+    }
+    const bookings = await client.query(
+      `
+        SELECT id FROM bookings
+        WHERE event_id = $1 AND status = 'confirmed'
+      `,
+      [eventId],
+    );
+    if (bookings.rows.length > 0) {
+      throw new AppError(
+        400,
+        "Cannot delete event because it has confirmed bookings",
+      );
+    }
+    const result = await client.query(
+      `DELETE FROM events WHERE id = $1 RETURNING *`,
+      [eventId],
+    );
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
-  const bookings = await pool.query(
-    `
-      SELECT * FROM bookings
-      WHERE event_id = $1 AND status = 'confirmed'
-    `,
-    [eventId],
-  );
-  if (bookings.rows.length > 0) {
-    throw new Error("Cannot delete event because it has confirmed bookings");
-  }
-  const result = await pool.query(
-    `DELETE FROM events WHERE id = $1 RETURNING *`,
-    [eventId],
-  );
-  return result.rows[0];
 };
 
 export const eventService = {
