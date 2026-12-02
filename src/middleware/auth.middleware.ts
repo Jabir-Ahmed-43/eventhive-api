@@ -1,6 +1,5 @@
-import type { NextFunction, Request, Response } from "express";
-import jwt, { type JwtPayload } from "jsonwebtoken";
-import config from "../config/env.ts";
+import { type NextFunction, type Request, type Response } from "express";
+import jwt from "jsonwebtoken";
 
 export const authMiddleware = (
   req: Request,
@@ -10,34 +9,54 @@ export const authMiddleware = (
   try {
     const authHeader = req.headers.authorization;
 
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      res.status(401).json({
+    if (!authHeader) {
+      return res.status(401).json({
         success: false,
-        message: "Unauthorized access",
+        message: "Authentication token is required",
       });
-      return;
     }
-
-    const token = authHeader.split(" ")[1];
+    let token = authHeader;
+    if (authHeader.startsWith("Bearer ")) {
+      token = authHeader.slice(7).trim();
+    }
 
     if (!token) {
-      res.status(401).json({
+      return res.status(401).json({
         success: false,
-        message: "Authorization token is missing",
+        message: "Invalid authentication token",
       });
-      return;
     }
 
-    const decoded = jwt.verify(token, config.jwt_secret) as JwtPayload;
+    const secret = process.env.JWT_SECRET;
 
-    req.user = decoded;
+    if (!secret) {
+      return res.status(500).json({
+        success: false,
+        message: "JWT secret is not configured",
+      });
+    }
+    const decoded = jwt.verify(token, secret);
+
+    if (
+      typeof decoded !== "object" ||
+      !decoded ||
+      !Number.isInteger(decoded.id) ||
+      typeof decoded.role !== "string"
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid token payload",
+      });
+    }
+    req.user = {
+      id: decoded.id as number,
+      role: decoded.role,
+    };
     next();
   } catch (error) {
-    res.status(401).json({
+    return res.status(401).json({
       success: false,
       message: "Invalid or expired token",
     });
   }
 };
-
-export default authMiddleware;

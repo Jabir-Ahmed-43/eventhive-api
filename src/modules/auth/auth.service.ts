@@ -7,7 +7,7 @@ const createUserIntoDB = async (payload: any) => {
   const { name, email, password, role } = payload ?? {};
 
   if (!name || !email || !password) {
-    throw new Error("Name, email, and password are required");
+    throw { statusCode: 400, message: "validation failure" };
   }
 
   const existingUser = await pool.query(
@@ -16,7 +16,7 @@ const createUserIntoDB = async (payload: any) => {
   );
 
   if (existingUser.rows.length > 0) {
-    throw new Error("Email already registered");
+    throw { statusCode: 409, message: "Email already registered" };
   }
   const hashPassword = await bcrypt.hash(password, 12);
 
@@ -34,7 +34,7 @@ const createUserIntoDB = async (payload: any) => {
 
 const loginUserIntoDB = async (email: string, password: string) => {
   if (!email || !password) {
-    throw new Error("Email and password are required");
+    throw { statusCode: 400, message: "validation failure" };
   }
 
   const result = await pool.query(
@@ -45,25 +45,24 @@ const loginUserIntoDB = async (email: string, password: string) => {
   );
 
   if (result.rows.length === 0) {
-    throw new Error("Invalid email or password");
+    throw { statusCode: 401, message: "invalid email or password" };
   }
 
   const user = result.rows[0];
 
   if (!user.is_active) {
-    throw new Error("Account is blocked");
+    throw { statusCode: 401, message: "Account is blocked" };
   }
 
   const validPassword = await bcrypt.compare(password, user.password);
 
   if (!validPassword) {
-    throw new Error("Invalid email or password");
+    throw { statusCode: 401, message: "invalid email or password" };
   }
 
   if (!config.jwt_secret || !config.jwt_refresh_secret) {
-    throw new Error("JWT secrets are not configured");
+    throw { statusCode: 401, message: "JWT secrets are not configured" };
   }
-
   const jwtPayload = {
     id: user.id,
     name: user.name,

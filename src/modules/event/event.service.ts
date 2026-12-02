@@ -1,7 +1,7 @@
 import { pool } from "../../config/db.ts";
-import type { UpdateEventData } from "../../utils/UpdateEventData.ts";
+import type { EventData } from "../../utils/UpdateEventData.ts";
 
-const createEventIntoDB = async (payload: any) => {
+const createEventIntoDB = async (payload: EventData) => {
   const {
     title,
     description,
@@ -12,8 +12,6 @@ const createEventIntoDB = async (payload: any) => {
     organizer_id,
     total_seats,
   } = payload;
-
-  //!  total_seats add kora hoy ni
 
   const result = await pool.query(
     `
@@ -69,11 +67,10 @@ export const getSingleEventFromDB = async (id: number) => {
   return result.rows[0] || null;
 };
 
-
 const updateEventIntoDB = async (
   eventId: number,
   organizerId: number,
-  data: UpdateEventData
+  data: EventData,
 ) => {
   const client = await pool.connect();
 
@@ -81,7 +78,7 @@ const updateEventIntoDB = async (
     await client.query("BEGIN");
     const eventResult = await client.query(
       "SELECT * FROM events WHERE id = $1 FOR UPDATE",
-      [eventId]
+      [eventId],
     );
     if (eventResult.rows.length === 0) {
       throw { statusCode: 404, message: "Event not found" };
@@ -90,7 +87,7 @@ const updateEventIntoDB = async (
     if (Number(event.organizer_id) !== organizerId) {
       throw {
         statusCode: 403,
-        message: "You are not authorized to update this event"
+        message: "You are not authorized to update this event",
       };
     }
     let availableSeats = Number(event.available_seats);
@@ -99,13 +96,14 @@ const updateEventIntoDB = async (
         `SELECT COALESCE(SUM(tickets_booked), 0) AS sold
          FROM bookings
          WHERE event_id = $1 AND status = 'confirmed'`,
-        [eventId]
-      );      const sold = Number(soldResult.rows[0].sold);
+        [eventId],
+      );
+      const sold = Number(soldResult.rows[0].sold);
 
       if (data.total_seats < sold) {
         throw {
           statusCode: 400,
-          message: `Already ${sold} tickets have been sold`
+          message: `Already ${sold} tickets have been sold`,
         };
       }
       availableSeats = data.total_seats - sold;
@@ -117,13 +115,13 @@ const updateEventIntoDB = async (
       "date",
       "location",
       "total_seats",
-      "price"
+      "price",
     ];
     const values: any[] = [];
     const updates: string[] = [];
     for (const field of fields) {
-      if (data[field as keyof UpdateEventData] !== undefined) {
-        values.push(data[field as keyof UpdateEventData]);
+      if (data[field as keyof EventData] !== undefined) {
+        values.push(data[field as keyof EventData]);
         updates.push(`${field} = $${values.length}`);
       }
     }
@@ -138,29 +136,21 @@ const updateEventIntoDB = async (
        SET ${updates.join(", ")}
        WHERE id = $${values.length}
        RETURNING *`,
-      values
+      values,
     );
-
     await client.query("COMMIT");
-
     return result.rows[0];
-
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
-
   } finally {
     client.release();
   }
 };
- const deleteEventFromDB = async (
-  eventId: number,
-  organizerId: number
-) => {
-  const event = await pool.query(
-    `SELECT * FROM events WHERE id = $1`,
-    [eventId]
-  );
+const deleteEventFromDB = async (eventId: number, organizerId: number) => {
+  const event = await pool.query(`SELECT * FROM events WHERE id = $1`, [
+    eventId,
+  ]);
 
   if (event.rows.length === 0) {
     throw new Error("Event not found");
@@ -169,22 +159,20 @@ const updateEventIntoDB = async (
   if (event.rows[0].organizer_id !== organizerId) {
     throw new Error("You are not authorized to delete this event");
   }
-
   const bookings = await pool.query(
     `
       SELECT * FROM bookings
       WHERE event_id = $1 AND status = 'confirmed'
     `,
-    [eventId]
+    [eventId],
   );
   if (bookings.rows.length > 0) {
     throw new Error("Cannot delete event because it has confirmed bookings");
   }
   const result = await pool.query(
     `DELETE FROM events WHERE id = $1 RETURNING *`,
-    [eventId]
+    [eventId],
   );
-
   return result.rows[0];
 };
 
@@ -193,6 +181,5 @@ export const eventService = {
   getAllEventsFromDB,
   getSingleEventFromDB,
   updateEventIntoDB,
-  deleteEventFromDB
+  deleteEventFromDB,
 };
-
