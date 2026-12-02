@@ -5,5 +5,6 @@ import { bookingController } from "./booking.controller.ts";
 const router = Router();
 
 router.post("/", authMiddleware, bookingController.bookEvent);
+router.get("/", authMiddleware, bookingController.getUserBookings);
 
 export const bookingRoutes = router;

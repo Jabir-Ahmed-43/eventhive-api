@@ -34,6 +34,27 @@ const bookEvent = async (req: Request, res: Response) => {
     });
   }
 };
+
+const getUserBookings = async (req: Request, res: Response) => {
+  try {
+    const attendeeId = Number(req.user?.id);
+
+    const result = await bookingService.getUserBookingsFromDB(attendeeId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Bookings retrieved successfully",
+      data: result,
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
 export const bookingController = {
   bookEvent,
+  getUserBookings,
 };
