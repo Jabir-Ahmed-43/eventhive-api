@@ -8,9 +8,13 @@ export const main = async () => {
   await initDB();
   await eventDB();
   await bookingDB();
-  app.listen(config.port, () => {
-    console.log(`The Express server is running on the port ${config.port}`);
-  });
+  if (!process.env.VERCEL) {
+    app.listen(config.port, () => {
+      console.log(`The Express server is running on the port ${config.port}`);
+    });
+  }
 };
 
 main();
+
+export default app;

@@ -1,7 +1,6 @@
 export class AppError extends Error {
   statusCode: number;
   errors?: { field: string; message: string }[];
-
   constructor(
     statusCode: number,
     message: string,
